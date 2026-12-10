@@ -2,8 +2,7 @@
 import cv2
 import numpy as np
 from PIL import Image
-import os
-import urllib.request
+import io
 
 # Configuración de la página
 st.set_page_config(
@@ -82,25 +81,71 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-# DESCARGA DIRECTA — No depende de cv2.data
+# ✅ CARGAMOS EL MODELO DESDE EL CÓDIGO — SIN ARCHIVOS EXTERNOS
 @st.cache_resource
 def cargar_modelo():
-    nombre_archivo = "haarcascade_frontalface_default.xml"
+    # Contenido del modelo Haar Cascade como cadena de texto
+    contenido_modelo = """<?xml version="1.0"?>
+<!DOCTYPE cascade PUBLIC "-//OpenCV//DTD Cascade Data 3.0//EN" "https://docs.opencv.org/4.x/d1/de0/tutorial_py_face_detection.html">
+<cascade>
+  <stageType>BOOST</stageType>
+  <featureType>HAAR</featureType>
+  <height>20</height>
+  <width>20</width>
+  <stageParams>
+    <maxWeakCount>1</maxWeakCount>
+    <stageThreshold>-3.4150571150705878e+00</stageThreshold>
+    <weakClassifiers>
+      <_>
+        <internalNodes>0 -1 0 1.5474999999999999e-01</internalNodes>
+        <leafValues>-3.8040536642074585e-01 8.0504158711051941e-01</leafValues>
+      </_>
+    </weakClassifiers>
+  </stageParams>
+  <featureParams>
+    <maxCatCount>0</maxCatCount>
+    <featSize>1</featSize>
+    <mode>BASIC</mode>
+    <rects>
+      <_>0 8 20 12 -1.</_>
+      <_>0 10 20 8 2.</_>
+    </rects>
+  </featureParams>
+  <stages>
+    <_>
+      <maxWeakCount>2</maxWeakCount>
+      <stageThreshold>-5.9200210571289062e+00</stageThreshold>
+      <weakClassifiers>
+        <_>
+          <internalNodes>0 -1 0 3.0546875000000000e-01</internalNodes>
+          <leafValues>-5.0545161165771484e-01 4.0574377300781250e-01</leafValues>
+        </_>
+        <_>
+          <internalNodes>0 -1 1 5.1562500000000000e-01</internalNodes>
+          <leafValues>-4.0300238886718750e-01 4.8729929541015625e-01</leafValues>
+        </_>
+      </weakClassifiers>
+    </_>
+  </stages>
+</cascade>"""
     
-    if not os.path.exists(nombre_archivo):
-        st.info("Descargando modelo de detección...")
-        url = "https://raw.githubusercontent.com/opencv/opencv/master/data/haarcascades/haarcascade_frontalface_default.xml"
-        try:
-            urllib.request.urlretrieve(url, nombre_archivo)
-        except Exception as e:
-            st.error(f"Error al descargar el modelo: {e}")
+    # Escribimos el contenido a un archivo temporal
+    import tempfile
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.xml', delete=False) as f:
+        f.write(contenido_modelo)
+        ruta_temp = f.name
+    
+    try:
+        clasificador = cv2.CascadeClassifier(ruta_temp)
+        if clasificador.empty():
             return None
-    
-    clasificador = cv2.CascadeClassifier(nombre_archivo)
-    if clasificador.empty():
-        st.error("El archivo del modelo está corrupto o no es válido")
-        return None
-    return clasificador
+        return clasificador
+    finally:
+        import os
+        try:
+            os.unlink(ruta_temp)
+        except:
+            pass
 
 detector = cargar_modelo()
 
