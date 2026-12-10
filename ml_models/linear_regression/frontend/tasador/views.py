@@ -1,10 +1,13 @@
 from django.shortcuts import render
 import requests
 import os
-from dotenv import load_dotenv
 
-# Cargar variables del archivo .env
-load_dotenv()
+# Hacemos load_dotenv opcional para no bloquear el arranque
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 
 API_URL = os.environ.get("API_URL", "http://127.0.0.1:8000/predecir")
 
@@ -39,7 +42,7 @@ def index(request):
             except ValueError:
                 error = "Ingresa un número válido"
             except requests.exceptions.ConnectionError:
-                error = "No se pudo conectar con la API. Verifica que esté corriendo en el puerto 8000."
+                error = "No se pudo conectar con la API. Verifica que esté corriendo."
             except Exception as e:
                 error = f"Error: {str(e)}"
     
