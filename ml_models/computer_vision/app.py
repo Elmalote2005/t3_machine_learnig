@@ -1,8 +1,7 @@
 ﻿import streamlit as st
-import cv2
 import numpy as np
 from PIL import Image
-import io
+import mediapipe as mp
 
 # Configuración de la página
 st.set_page_config(
@@ -77,81 +76,21 @@ st.markdown("""
 st.markdown("""
     <div class="main-header">
         <h1>👤 Detector de Rostros</h1>
-        <p>Modelo de Machine Learning — Algoritmo Haar Cascade</p>
+        <p>Modelo de Machine Learning — MediaPipe Face Detection</p>
     </div>
 """, unsafe_allow_html=True)
 
-# ✅ CARGAMOS EL MODELO DESDE EL CÓDIGO — SIN ARCHIVOS EXTERNOS
+# Inicializar el detector de rostros
 @st.cache_resource
 def cargar_modelo():
-    # Contenido del modelo Haar Cascade como cadena de texto
-    contenido_modelo = """<?xml version="1.0"?>
-<!DOCTYPE cascade PUBLIC "-//OpenCV//DTD Cascade Data 3.0//EN" "https://docs.opencv.org/4.x/d1/de0/tutorial_py_face_detection.html">
-<cascade>
-  <stageType>BOOST</stageType>
-  <featureType>HAAR</featureType>
-  <height>20</height>
-  <width>20</width>
-  <stageParams>
-    <maxWeakCount>1</maxWeakCount>
-    <stageThreshold>-3.4150571150705878e+00</stageThreshold>
-    <weakClassifiers>
-      <_>
-        <internalNodes>0 -1 0 1.5474999999999999e-01</internalNodes>
-        <leafValues>-3.8040536642074585e-01 8.0504158711051941e-01</leafValues>
-      </_>
-    </weakClassifiers>
-  </stageParams>
-  <featureParams>
-    <maxCatCount>0</maxCatCount>
-    <featSize>1</featSize>
-    <mode>BASIC</mode>
-    <rects>
-      <_>0 8 20 12 -1.</_>
-      <_>0 10 20 8 2.</_>
-    </rects>
-  </featureParams>
-  <stages>
-    <_>
-      <maxWeakCount>2</maxWeakCount>
-      <stageThreshold>-5.9200210571289062e+00</stageThreshold>
-      <weakClassifiers>
-        <_>
-          <internalNodes>0 -1 0 3.0546875000000000e-01</internalNodes>
-          <leafValues>-5.0545161165771484e-01 4.0574377300781250e-01</leafValues>
-        </_>
-        <_>
-          <internalNodes>0 -1 1 5.1562500000000000e-01</internalNodes>
-          <leafValues>-4.0300238886718750e-01 4.8729929541015625e-01</leafValues>
-        </_>
-      </weakClassifiers>
-    </_>
-  </stages>
-</cascade>"""
-    
-    # Escribimos el contenido a un archivo temporal
-    import tempfile
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.xml', delete=False) as f:
-        f.write(contenido_modelo)
-        ruta_temp = f.name
-    
-    try:
-        clasificador = cv2.CascadeClassifier(ruta_temp)
-        if clasificador.empty():
-            return None
-        return clasificador
-    finally:
-        import os
-        try:
-            os.unlink(ruta_temp)
-        except:
-            pass
+    mp_face_detection = mp.solutions.face_detection
+    detector = mp_face_detection.FaceDetection(
+        model_detection=0,  # 0 = modelo rápido para imágenes/cámara
+        min_detection_confidence=0.5
+    )
+    return detector
 
 detector = cargar_modelo()
-
-if detector is None:
-    st.error("❌ No se pudo cargar el modelo de detección")
-    st.stop()
 
 st.markdown("""
     <div class="success-box">
@@ -162,15 +101,36 @@ st.markdown("""
 # Información del proyecto
 st.markdown("""
     <div class="info-card">
-        <strong>ℹ️ ¿Cómo funciona?</strong><br>
-        El modelo utiliza el algoritmo <strong>Haar Cascade</strong>, entrenado con miles de imágenes 
-        para reconocer patrones visuales que identifican rostros. Sube una imagen o usa tu cámara 
-        para ver el resultado.
+        <strong>¿Cómo funciona?</strong><br>
+        Este proyecto utiliza <strong>MediaPipe Face Detection</strong>, una solución de Google 
+        que detecta rostros en imágenes y en tiempo real desde la cámara. Sube una imagen 
+        o usa tu cámara para ver el resultado.
     </div>
 """, unsafe_allow_html=True)
 
+# Función para dibujar recuadros en los rostros
+def dibujar_rostros(imagen, resultados):
+    altura, ancho = imagen.shape[:2]
+    cantidad = 0
+    
+    if resultados.detections:
+        cantidad = len(resultados.detections)
+        for deteccion in resultados.detections:
+            ubicacion = deteccion.location_data.relative_bounding_box
+            x = int(ubicacion.xmin * ancho)
+            y = int(ubicacion.ymin * altura)
+            w = int(ubicacion.width * ancho)
+            h = int(ubicacion.height * altura)
+            
+            # Dibujar rectángulo
+            from PIL import ImageDraw, ImageFont
+            draw = ImageDraw.Draw(imagen)
+            draw.rectangle([x, y, x + w, y + h], outline=(0, 255, 0), width=4)
+    
+    return imagen, cantidad
+
 # Pestañas
-tab1, tab2 = st.tabs(["📷 Subir Imagen", "📹 Usar Cámara"])
+tab1, tab2 = st.tabs(["Subir Imagen", "Usar Cámara"])
 
 with tab1:
     st.subheader("Sube una imagen para detectar rostros")
@@ -187,23 +147,14 @@ with tab1:
         with col2:
             st.subheader("Resultado")
             imagen_np = np.array(imagen)
-            gris = cv2.cvtColor(imagen_np, cv2.COLOR_RGB2GRAY)
-            rostros = detector.detectMultiScale(
-                gris,
-                scaleFactor=1.1,
-                minNeighbors=5,
-                minSize=(40, 40)
-            )
-            
-            for (x, y, w, h) in rostros:
-                cv2.rectangle(imagen_np, (x, y), (x + w, y + h), (0, 255, 0), 3)
-            
-            st.image(imagen_np, use_column_width=True)
+            resultados = detector.process(imagen_np)
+            imagen_resultado, cantidad = dibujar_rostros(imagen.copy(), resultados)
+            st.image(imagen_resultado, use_column_width=True)
         
         st.markdown(f"""
             <div class="result-box">
                 <div>Rostros detectados</div>
-                <div class="face-count">{len(rostros)}</div>
+                <div class="face-count">{cantidad}</div>
             </div>
         """, unsafe_allow_html=True)
 
@@ -222,23 +173,14 @@ with tab2:
         with col2:
             st.subheader("Resultado")
             imagen_np = np.array(imagen)
-            gris = cv2.cvtColor(imagen_np, cv2.COLOR_RGB2GRAY)
-            rostros = detector.detectMultiScale(
-                gris,
-                scaleFactor=1.1,
-                minNeighbors=5,
-                minSize=(40, 40)
-            )
-            
-            for (x, y, w, h) in rostros:
-                cv2.rectangle(imagen_np, (x, y), (x + w, y + h), (0, 255, 0), 3)
-            
-            st.image(imagen_np, use_column_width=True)
+            resultados = detector.process(imagen_np)
+            imagen_resultado, cantidad = dibujar_rostros(imagen.copy(), resultados)
+            st.image(imagen_resultado, use_column_width=True)
         
         st.markdown(f"""
             <div class="result-box">
                 <div>Rostros detectados</div>
-                <div class="face-count">{len(rostros)}</div>
+                <div class="face-count">{cantidad}</div>
             </div>
         """, unsafe_allow_html=True)
 
