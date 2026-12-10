@@ -2,6 +2,8 @@
 import cv2
 import numpy as np
 from PIL import Image
+import os
+import urllib.request
 
 # Configuración de la página
 st.set_page_config(
@@ -80,12 +82,23 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-# ✅ CARGA EL CLASIFICADOR INCORPORADO DE OPENCV
+# DESCARGA DIRECTA — No depende de cv2.data
 @st.cache_resource
 def cargar_modelo():
-    clasificador = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    nombre_archivo = "haarcascade_frontalface_default.xml"
+    
+    if not os.path.exists(nombre_archivo):
+        st.info("Descargando modelo de detección...")
+        url = "https://raw.githubusercontent.com/opencv/opencv/master/data/haarcascades/haarcascade_frontalface_default.xml"
+        try:
+            urllib.request.urlretrieve(url, nombre_archivo)
+        except Exception as e:
+            st.error(f"Error al descargar el modelo: {e}")
+            return None
+    
+    clasificador = cv2.CascadeClassifier(nombre_archivo)
     if clasificador.empty():
-        st.error("No se pudo cargar el clasificador de OpenCV")
+        st.error("El archivo del modelo está corrupto o no es válido")
         return None
     return clasificador
 
