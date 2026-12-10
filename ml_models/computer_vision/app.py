@@ -71,10 +71,6 @@ st.markdown("""
         padding-top: 1.5rem;
         border-top: 1px solid #e2e8f0;
     }
-    .stFileUploader > div > button {
-        background-color: #2563eb;
-        color: white;
-    }
     </style>
 """, unsafe_allow_html=True)
 
@@ -86,28 +82,36 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-# Cargar modelo
+# Cargar modelo con descarga automática
 @st.cache_resource
 def cargar_modelo():
-    ruta_local = os.path.join(os.path.dirname(__file__), "haarcascade_frontalface_default.xml")
+    # Primero intenta cargar desde varias rutas posibles
+    rutas_posibles = [
+        os.path.join(os.path.dirname(__file__), "haarcascade_frontalface_default.xml"),
+        "haarcascade_frontalface_default.xml",
+        os.path.join(os.path.dirname(cv2.__file__), "data", "haarcascade_frontalface_default.xml")
+    ]
     
-    if os.path.exists(ruta_local):
-        clasificador = cv2.CascadeClassifier(ruta_local)
+    for ruta in rutas_posibles:
+        if os.path.exists(ruta):
+            clasificador = cv2.CascadeClassifier(ruta)
+            if not clasificador.empty():
+                return clasificador
+    
+    # Si no encuentra el archivo, lo descarga
+    st.info("Descargando modelo de detección de rostros...")
+    url = "https://raw.githubusercontent.com/opencv/opencv/master/data/haarcascades/haarcascade_frontalface_default.xml"
+    nombre_archivo = "haarcascade_frontalface_default.xml"
+    
+    try:
+        urllib.request.urlretrieve(url, nombre_archivo)
+        clasificador = cv2.CascadeClassifier(nombre_archivo)
         if not clasificador.empty():
             return clasificador
+    except Exception as e:
+        st.error(f"No se pudo descargar el modelo: {e}")
     
-    st.info("Descargando modelo...")
-    url = "https://raw.githubusercontent.com/opencv/opencv/master/data/haarcascades/haarcascade_frontalface_default.xml"
-    archivo_temp = "haarcascade_frontalface_default.xml"
-    
-    if not os.path.exists(archivo_temp):
-        urllib.request.urlretrieve(url, archivo_temp)
-    
-    clasificador = cv2.CascadeClassifier(archivo_temp)
-    
-    if clasificador.empty():
-        return None
-    return clasificador
+    return None
 
 detector = cargar_modelo()
 
@@ -171,7 +175,7 @@ with tab1:
 
 with tab2:
     st.subheader("Toma una foto con tu cámara")
-    foto = st.camera_input("Captura de rostro", label_visibility="hidden")
+    foto = st.camera_input("Captura de rostro")
     
     if foto is not None:
         col1, col2 = st.columns(2)
