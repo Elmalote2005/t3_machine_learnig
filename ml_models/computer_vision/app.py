@@ -2,8 +2,6 @@
 import cv2
 import numpy as np
 from PIL import Image
-import os
-import urllib.request
 
 # Configuración de la página
 st.set_page_config(
@@ -82,36 +80,14 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-# Cargar modelo con descarga automática
+# ✅ CARGA EL CLASIFICADOR INCORPORADO DE OPENCV
 @st.cache_resource
 def cargar_modelo():
-    # Primero intenta cargar desde varias rutas posibles
-    rutas_posibles = [
-        os.path.join(os.path.dirname(__file__), "haarcascade_frontalface_default.xml"),
-        "haarcascade_frontalface_default.xml",
-        os.path.join(os.path.dirname(cv2.__file__), "data", "haarcascade_frontalface_default.xml")
-    ]
-    
-    for ruta in rutas_posibles:
-        if os.path.exists(ruta):
-            clasificador = cv2.CascadeClassifier(ruta)
-            if not clasificador.empty():
-                return clasificador
-    
-    # Si no encuentra el archivo, lo descarga
-    st.info("Descargando modelo de detección de rostros...")
-    url = "https://raw.githubusercontent.com/opencv/opencv/master/data/haarcascades/haarcascade_frontalface_default.xml"
-    nombre_archivo = "haarcascade_frontalface_default.xml"
-    
-    try:
-        urllib.request.urlretrieve(url, nombre_archivo)
-        clasificador = cv2.CascadeClassifier(nombre_archivo)
-        if not clasificador.empty():
-            return clasificador
-    except Exception as e:
-        st.error(f"No se pudo descargar el modelo: {e}")
-    
-    return None
+    clasificador = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    if clasificador.empty():
+        st.error("No se pudo cargar el clasificador de OpenCV")
+        return None
+    return clasificador
 
 detector = cargar_modelo()
 
