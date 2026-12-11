@@ -1,7 +1,7 @@
 ﻿import streamlit as st
+import cv2
 import numpy as np
 from PIL import Image
-import mediapipe as mp
 
 # Configuración de la página
 st.set_page_config(
@@ -11,30 +11,38 @@ st.set_page_config(
     initial_sidebar_state="collapsed"
 )
 
-# Estilos personalizados
+# Cargar el modelo que viene con OpenCV
+@st.cache_resource
+def cargar_clasificador():
+    # ✅ Usa el modelo incluido en OpenCV — sin descargas externas
+    ruta_modelo = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+    clasificador = cv2.CascadeClassifier(ruta_modelo)
+    
+    if clasificador.empty():
+        st.error("❌ No se pudo cargar el modelo de detección")
+        return None
+    return clasificador
+
+clasificador = cargar_clasificador()
+
+# Estilos
 st.markdown("""
     <style>
-    * {
-        font-family: 'Segoe UI', system-ui, sans-serif;
-    }
+    * { font-family: 'Segoe UI', system-ui, sans-serif; }
     .main-header {
         background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
-        padding: 2.5rem;
+        padding: 2rem;
         border-radius: 16px;
         text-align: center;
         color: white;
         margin-bottom: 2rem;
-        box-shadow: 0 4px 20px rgba(0,0,0,0.1);
     }
-    .main-header h1 {
-        margin: 0;
-        font-size: 2.2rem;
-        font-weight: 700;
-    }
-    .main-header p {
-        margin: 0.5rem 0 0 0;
-        font-size: 1.1rem;
-        opacity: 0.9;
+    .success-box {
+        background: #f0fdf4;
+        border-left: 4px solid #22c55e;
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 1.5rem;
     }
     .info-card {
         background: #f0f7ff;
@@ -42,12 +50,6 @@ st.markdown("""
         padding: 1.25rem;
         border-radius: 8px;
         margin-bottom: 1.5rem;
-    }
-    .success-box {
-        background: #f0fdf4;
-        border-left: 4px solid #22c55e;
-        padding: 1rem;
-        border-radius: 8px;
     }
     .result-box {
         background: #f8fafc;
@@ -72,25 +74,16 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-# Encabezado principal
+# Encabezado
 st.markdown("""
     <div class="main-header">
         <h1>👤 Detector de Rostros</h1>
-        <p>Modelo de Machine Learning — MediaPipe Face Detection</p>
+        <p>Modelo de Machine Learning — OpenCV Haar Cascade</p>
     </div>
 """, unsafe_allow_html=True)
 
-# Inicializar el detector de rostros
-@st.cache_resource
-def cargar_modelo():
-    mp_face_detection = mp.solutions.face_detection
-    detector = mp_face_detection.FaceDetection(
-        model_detection=0,  # 0 = modelo rápido para imágenes/cámara
-        min_detection_confidence=0.5
-    )
-    return detector
-
-detector = cargar_modelo()
+if clasificador is None:
+    st.stop()
 
 st.markdown("""
     <div class="success-box">
@@ -98,58 +91,44 @@ st.markdown("""
     </div>
 """, unsafe_allow_html=True)
 
-# Información del proyecto
 st.markdown("""
     <div class="info-card">
         <strong>¿Cómo funciona?</strong><br>
-        Este proyecto utiliza <strong>MediaPipe Face Detection</strong>, una solución de Google 
-        que detecta rostros en imágenes y en tiempo real desde la cámara. Sube una imagen 
-        o usa tu cámara para ver el resultado.
+        Este proyecto utiliza <strong>Haar Cascade de OpenCV</strong> para detectar rostros. 
+        Sube una imagen o usa tu cámara para ver el resultado.
     </div>
 """, unsafe_allow_html=True)
 
-# Función para dibujar recuadros en los rostros
-def dibujar_rostros(imagen, resultados):
-    altura, ancho = imagen.shape[:2]
-    cantidad = 0
+# Función de detección
+def detectar_rostros(imagen):
+    img_array = np.array(imagen.convert("RGB"))
+    gris = cv2.cvtColor(img_array, cv2.COLOR_RGB2GRAY)
+    rostros = clasificador.detectMultiScale(gris, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30))
     
-    if resultados.detections:
-        cantidad = len(resultados.detections)
-        for deteccion in resultados.detections:
-            ubicacion = deteccion.location_data.relative_bounding_box
-            x = int(ubicacion.xmin * ancho)
-            y = int(ubicacion.ymin * altura)
-            w = int(ubicacion.width * ancho)
-            h = int(ubicacion.height * altura)
-            
-            # Dibujar rectángulo
-            from PIL import ImageDraw, ImageFont
-            draw = ImageDraw.Draw(imagen)
-            draw.rectangle([x, y, x + w, y + h], outline=(0, 255, 0), width=4)
+    for (x, y, w, h) in rostros:
+        cv2.rectangle(img_array, (x, y), (x+w, y+h), (0, 255, 0), 3)
     
-    return imagen, cantidad
+    return img_array, len(rostros)
 
 # Pestañas
-tab1, tab2 = st.tabs(["Subir Imagen", "Usar Cámara"])
+tab1, tab2 = st.tabs(["🖼️ Subir Imagen", "📷 Usar Cámara"])
 
 with tab1:
-    st.subheader("Sube una imagen para detectar rostros")
+    st.subheader("Sube una imagen")
     archivo = st.file_uploader("Selecciona una imagen", type=["jpg", "jpeg", "png"])
     
-    if archivo is not None:
+    if archivo:
         col1, col2 = st.columns(2)
+        imagen = Image.open(archivo).convert("RGB")
         
         with col1:
-            st.subheader("Imagen Original")
-            imagen = Image.open(archivo).convert("RGB")
-            st.image(imagen, use_column_width=True)
+            st.subheader("Original")
+            st.image(imagen, use_container_width=True)
         
         with col2:
             st.subheader("Resultado")
-            imagen_np = np.array(imagen)
-            resultados = detector.process(imagen_np)
-            imagen_resultado, cantidad = dibujar_rostros(imagen.copy(), resultados)
-            st.image(imagen_resultado, use_column_width=True)
+            resultado, cantidad = detectar_rostros(imagen)
+            st.image(resultado, use_container_width=True)
         
         st.markdown(f"""
             <div class="result-box">
@@ -159,23 +138,21 @@ with tab1:
         """, unsafe_allow_html=True)
 
 with tab2:
-    st.subheader("Toma una foto con tu cámara")
-    foto = st.camera_input("Captura de rostro")
+    st.subheader("Toma una foto")
+    foto = st.camera_input("Toma una foto con tu cámara")
     
-    if foto is not None:
+    if foto:
         col1, col2 = st.columns(2)
+        imagen = Image.open(foto).convert("RGB")
         
         with col1:
-            st.subheader("Foto Original")
-            imagen = Image.open(foto).convert("RGB")
-            st.image(imagen, use_column_width=True)
+            st.subheader("Original")
+            st.image(imagen, use_container_width=True)
         
         with col2:
             st.subheader("Resultado")
-            imagen_np = np.array(imagen)
-            resultados = detector.process(imagen_np)
-            imagen_resultado, cantidad = dibujar_rostros(imagen.copy(), resultados)
-            st.image(imagen_resultado, use_column_width=True)
+            resultado, cantidad = detectar_rostros(imagen)
+            st.image(resultado, use_container_width=True)
         
         st.markdown(f"""
             <div class="result-box">
@@ -184,11 +161,10 @@ with tab2:
             </div>
         """, unsafe_allow_html=True)
 
-# Pie de página
+# Pie
 st.markdown("""
     <div class="footer">
         <strong>SENA — Servicio Nacional de Aprendizaje</strong><br>
-        Programa de Análisis y Desarrollo de Software — ADSO<br>
-        Proyecto de Inteligencia Artificial Aplicada
+        Programa de Análisis y Desarrollo de Software — ADSO
     </div>
 """, unsafe_allow_html=True)
