@@ -1,10 +1,12 @@
 import os
 import pandas as pd
-from sklearn.model_selection import train_test_split # pip install scikit-learn
+from sklearn.model_selection import train_test_split
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, confusion_matrix
 import joblib
 import subprocess
+
+BASE_DIR = os.path.dirname(__file__)
 
 subprocess.run("cls" if os.name == "nt" else "clear", shell=True)
 
@@ -18,7 +20,8 @@ try:
     # 1. CARGA DEL DATASET AMPLIADO
     # =========================
     log("1. CARGA DEL DATASET AMPLIADO")
-    df = pd.read_csv("ml_models/random_forest/data/dataset_medico_ampliado.csv")
+    ruta_csv = os.path.join(BASE_DIR, "data", "dataset_medico_ampliado.csv")
+    df = pd.read_csv(ruta_csv)
     print(f"✔ Dataset cargado: {df.shape[0]} filas, {df.shape[1]} columnas")
     
     # =========================
@@ -75,14 +78,15 @@ try:
     # 7. GUARDAR MODELO
     # =========================
     log("6. GUARDANDO MODELO")
-    subprocess.run("cls" if subprocess.os.name == "nt" else "clear", shell=True)
-    os.makedirs("ml_models/random_forest/models", exist_ok=True)
-    modelo_path = "ml_models/random_forest/models/modelo_random_forest_ampliado.pkl"
+    subprocess.run("cls" if os.name == "nt" else "clear", shell=True)
+    ruta_modelos = os.path.join(BASE_DIR, "models")
+    os.makedirs(ruta_modelos, exist_ok=True)
+    modelo_path = os.path.join(ruta_modelos, "modelo_random_forest_ampliado.pkl")
     joblib.dump(model, modelo_path)
     print(f"💾 Modelo guardado en: {modelo_path}")
     
 except FileNotFoundError:
     log("ERROR")
-    print("❌ No se encontró 'ml_models/random_forest/data/dataset_medico_ampliado.csv'")
-    print("👉 Ejecuta primero '1.Crear_Dataset_Mejorado.py'")
+    print("❌ No se encontró el archivo en la carpeta data/")
+    print("👉 Ejecuta primero '1.Crear_dataset.py'")
     exit(1)

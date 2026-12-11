@@ -44,7 +44,7 @@ def generar_datos_paciente(enfermedad):
     
     # ========== SÍNTOMAS NEUROPSIQUIÁTRICOS ==========
     mareos = 0
-    ansiedad = 0          # 0: no, 1: leve/moderada, 2: severa
+    ansiedad = 0                # 0: no, 1: leve/moderada, 2: severa
     ataques_panico = 0
     insomnio = 0
     
@@ -221,12 +221,14 @@ for _ in range(n_registros):
 
 df = pd.DataFrame(datos)
 
-# Guardar
-os.makedirs("ml_models/randomforest/data/", exist_ok=True)
-df.to_csv("ml_models/random_forest/data/dataset_medico_ampliado.csv", index=False)
+# Guardar — Ruta corregida
+BASE_DIR = os.path.dirname(__file__)
+ruta_salida = os.path.join(BASE_DIR, "data")
+os.makedirs(ruta_salida, exist_ok=True)
+df.to_csv(os.path.join(ruta_salida, "dataset_medico_ampliado.csv"), index=False)
 
 print(f"✅ Dataset generado con {len(df)} registros y {len(df.columns)} columnas.")
-print("\n primeras filas:")
+print("\nPrimeras filas:")
 print(df.head())
 print("\nColumnas generadas:")
 print(list(df.columns))

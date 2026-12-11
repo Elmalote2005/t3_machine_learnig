@@ -1,14 +1,15 @@
 import pandas as pd
 import joblib
-import streamlit as st # pip install streamlit
+import streamlit as st
 import os
-import plotly.graph_objects as go   # pip install plotly
+import plotly.graph_objects as go
+
+BASE_DIR = os.path.dirname(__file__)
 
 os.system("cls" if os.name == "nt" else "clear")
 
 st.set_page_config(page_title="Diagnóstico Clínico IA", page_icon="🩺", layout="wide")
 
-# CSS (opcional)
 st.markdown("""
 <style>
 .diagnostico-card { padding:1.5rem; border-radius:1rem; margin:1rem 0; text-align:center; box-shadow:0 4px 6px rgba(0,0,0,0.1); }
@@ -19,16 +20,15 @@ st.markdown("""
 
 @st.cache_resource
 def load_model():
-    BASE_DIR = os.path.dirname(__file__)
-    return joblib.load(os.path.join(BASE_DIR, "models", "modelo_random_forest_ampliado.pkl"))
+    modelo_ruta = os.path.join(BASE_DIR, "models", "modelo_random_forest_ampliado.pkl")
+    return joblib.load(modelo_ruta)
 
 model = load_model()
-features = model.feature_names_in_  # Lista de 34 columnas
+features = model.feature_names_in_
 
 st.title("🩺 Sistema de Diagnóstico Clínico Avanzado")
 st.markdown("### Evaluación multidimensional (34 variables clínicas)")
 
-# ================= TABLA DE AYUDA =================
 with st.expander("📚 **Tabla de ayuda: Síntomas típicos por enfermedad**"):
     st.markdown("""
     Selecciona los siguientes síntomas para simular cada condición:
@@ -43,7 +43,6 @@ with st.expander("📚 **Tabla de ayuda: Síntomas típicos por enfermedad**"):
     """)
     st.caption("💡 Usa esta guía para probar el modelo. Los valores numéricos (edad, constantes) también influyen.")
 
-# ================= RECOLECCIÓN DE DATOS =================
 tab1, tab2, tab3, tab4 = st.tabs(["📊 Signos Vitales", "❤️ Factores Riesgo", "🫀 Síntomas Cardiorrespiratorios", "🧠 Otros Síntomas"])
 
 with tab1:
@@ -112,7 +111,6 @@ with tab4:
         fatiga = st.selectbox("Fatiga general", ["No", "Sí"])
         perdida_apetito = st.selectbox("Pérdida de apetito", ["No", "Sí"])
 
-# ================= CONVERTIR A VALORES NUMÉRICOS =================
 def s2b(x): return 1 if x == "Sí" else 0
 def ans2int(x):
     return {"No":0, "Leve":1, "Moderada":1, "Severa":2}.get(x, 0)
@@ -154,10 +152,8 @@ input_dict = {
     "perdida_apetito": s2b(perdida_apetito),
 }
 
-# Reordenar según el orden original de features (importante)
 input_df = pd.DataFrame([{col: input_dict[col] for col in features}])
 
-# ================= PREDICCIÓN =================
 if st.button("🔍 Realizar Diagnóstico Integral", use_container_width=True):
     pred = model.predict(input_df)[0]
     probas = model.predict_proba(input_df)[0]
@@ -166,7 +162,6 @@ if st.button("🔍 Realizar Diagnóstico Integral", use_container_width=True):
         "Probabilidad": (probas * 100).round(2)
     }).sort_values("Probabilidad", ascending=False)
 
-    # Mapeo estético
     info_map = {
         "infarto": ("Infarto Agudo", "#ef4444", "💔", "ALTA"),
         "neumonia": ("Neumonía", "#f59e0b", "🫁", "MEDIA-ALTA"),
@@ -192,7 +187,6 @@ if st.button("🔍 Realizar Diagnóstico Integral", use_container_width=True):
         prob_main = resultados.loc[resultados["Enfermedad"]==pred, "Probabilidad"].values[0]
         st.markdown(f"<div class='metric-card'><p>📊 CONFIANZA</p><h3>{prob_main:.1f}%</h3></div>", unsafe_allow_html=True)
 
-    # Gráfico
     colors_plot = [info_map.get(e, (None,"#94a3b8"))[1] for e in resultados["Enfermedad"]]
     fig = go.Figure(go.Bar(
         x=resultados["Probabilidad"], y=resultados["Enfermedad"], orientation='h',
@@ -202,7 +196,6 @@ if st.button("🔍 Realizar Diagnóstico Integral", use_container_width=True):
     fig.update_layout(height=400, xaxis_title="Probabilidad (%)", xaxis_range=[0,105])
     st.plotly_chart(fig, use_container_width=True)
 
-    # Alertas
     alertas = {
         "infarto": "🚨 ALERTA MÁXIMA: Posible infarto. Active código infarto.",
         "neumonia": "⚠️ Sospecha de neumonía. Solicite radiografía de tórax.",

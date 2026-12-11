@@ -1,7 +1,6 @@
 streamlit
+joblib
+scikit-learn
 pandas
 numpy
-scikit-learn>=1.0.0
-joblib
 plotly
-
