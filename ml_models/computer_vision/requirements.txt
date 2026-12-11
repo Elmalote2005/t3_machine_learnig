@@ -1,5 +1,4 @@
 streamlit
-opencv-python
+opencv-python==4.8.1.78
 Pillow
-numpy
-urllib3
+numpy<2
