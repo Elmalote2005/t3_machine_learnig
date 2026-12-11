@@ -46,11 +46,14 @@ Tabla
 **¿Cómo funciona?**
 Utiliza el clasificador en cascada Haar Cascade de OpenCV para identificar rasgos faciales en imágenes cargadas por el usuario, dibujando los recuadros de detección sobre cada rostro encontrado.
 
-**¿Por qué solo en local?**
-Los entornos de alojamiento gratuito en la nube presentan limitaciones para cargar archivos del clasificador y gestionar recursos de procesamiento de imágenes en tiempo real de forma confiable. Por esta razón, este proyecto se conserva en ejecución local, donde todos los recursos funcionan según lo diseñado sin restricciones de plataforma.
+**¿Por qué desplegado así?**
+Después de probar varias plataformas, se logró desplegar exitosamente en Render, ya que soporta de forma más estable las librerías de visión por computadora.
 
 Tabla
 
-| Componente | Ubicación | Estado |
+| Componente | Plataforma | Enlace |
 | --- | --- | --- |
-| Código y recurso | Carpeta `computer_vision/` | ✅ Funcionando en entorno local |
+| Aplicación completa | Render | 🔗 [https://t3-machine-learnig-1.onrender.com](https://t3-machine-learnig-1.onrender.com) |
+
+> ⚠️ **Nota:** El plan gratuito de Render suspende la instancia tras periodos de inactividad. La primera visita puede tardar unos segundos en despertar el servicio.
+
